@@ -40,6 +40,7 @@ const Navbar = () => {
               <Link href="/"><li className='hover:text-purple-500 my-3'>Home</li></Link> 
               <Link href="/about"><li className='hover:text-purple-500 my-3'>About</li></Link> 
               <Link href="/contact"><li className='hover:text-purple-500 my-3'>Contact</li></Link> 
+              <Link href="/dashboard"><li className='hover:text-purple-500 my-3'>Dashboard</li></Link> 
               <Link href="/shorten"><li className='hover:text-purple-500 my-3 mb-4 md:mb-3'>Shorten Links</li></Link>  
               <li className='flex gap-3 pt-3 md:pt-0'>
                 <Link href="/shorten"><button className='bg-purple-700 p-3 py-1.5 font-bold rounded-xl hover:cursor-pointer'>Try Now</button></Link>
