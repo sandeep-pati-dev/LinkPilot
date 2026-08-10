@@ -19,22 +19,22 @@ const reservedKeywords = new Set([
   "sitemap.xml"
 ]);
 
-// This is a dynamic route handler for short URLs and custom aliases
 export default async function Page({ params }) {
   const { url } = await params;
 
-  if (!url) {
-    redirect("/");
+  // 1. Parameter Type Validation (MongoDB Query Safety)
+  if (!url || typeof url !== "string") {
+    return notFound();
   }
 
   const lowerUrl = url.toLowerCase().trim();
 
-  // 1. Guard: Protect reserved system routes
+  // 2. Guard: Protect reserved system routes
   if (reservedKeywords.has(lowerUrl)) {
     return notFound();
   }
 
-  // 2. Guard: Fast-404 for missing static asset requests
+  // 3. Guard: Fast-404 for missing static asset requests
   const fileExtensionRegex = /\.(png|jpe?g|gif|svg|ico|webp|avif|json|css|js|map|txt|xml)$/i;
   if (fileExtensionRegex.test(lowerUrl)) {
     return notFound();
@@ -42,18 +42,17 @@ export default async function Page({ params }) {
 
   await connectionToDatabase();
 
-  // Query by lowercase shorturl alias using LinkModel
   const link = await LinkModel.findOne({ shorturl: lowerUrl });
 
   if (link) {
-    // 3. Expiration Check: Checked BEFORE password access (Requirement 10)
+    // 4. Expiration Check
     if (link.expiresAt && new Date(link.expiresAt) < new Date()) {
       return (
-        <div className="min-h-screen bg-purple-200 flex flex-col justify-center items-center p-5">
-          <div className="max-w-md w-full bg-purple-300 p-8 rounded-2xl shadow-xl text-center border-t-8 border-red-500">
-            <h1 className="text-3xl font-extrabold text-red-700 mb-4 font-serif">This Link Has Expired</h1>
-            <p className="text-gray-800 text-lg font-medium mb-6">This shortened URL is no longer active.</p>
-            <Link href="/" className="inline-block bg-purple-700 hover:bg-purple-800 text-white font-bold py-3 px-6 rounded-xl transition duration-300">
+        <div className="min-h-screen bg-zinc-50 flex flex-col justify-center items-center p-5">
+          <div className="max-w-md w-full bg-white border border-slate-200 p-8 rounded-3xl shadow-sm text-center">
+            <h1 className="text-2xl font-extrabold text-red-650 mb-3 font-serif">This Link Has Expired</h1>
+            <p className="text-slate-650 text-sm font-medium mb-6">This shortened URL is no longer active.</p>
+            <Link href="/" className="inline-block bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 px-6 rounded-xl transition duration-150 text-xs focus-ring">
               Go to LinkPulse Home
             </Link>
           </div>
@@ -61,31 +60,37 @@ export default async function Page({ params }) {
       );
     }
 
-    // 4. Password Protection Check: Render prompt if password is required (Requirement 4)
+    // 5. Password Protection Check
     if (link.isProtected) {
       const PasswordPrompt = (await import("@/components/PasswordPrompt")).default;
       return <PasswordPrompt alias={link.shorturl} />;
     }
 
-    // 5. Capture Client Metadata
+    // 6. Capture Client Metadata
     const headersList = await headers();
     const userAgentStr = headersList.get("user-agent") || "";
-    const referrerStr = headersList.get("referer") || ""; // Note spelling: referer
+    const referrerStr = headersList.get("referer") || ""; 
     const countryStr = headersList.get("x-vercel-ip-country") || headersList.get("cf-ipcountry") || "Localhost";
 
-    // 6. Fire and Forget Click Tracker: do not 'await' this write to keep redirects instant
+    // 7. Fire and Forget Click Tracker
     recordClick(link._id, userAgentStr, referrerStr, countryStr).catch((err) => {
       console.error("Background click log failed:", err);
     });
 
     let targetUrl = link.url.trim();
+
+    // 8. Open Redirect Abuse & XSS Mitigation (Requirement 3 & 11)
+    if (/^(javascript|data|vbscript|file):/i.test(targetUrl)) {
+      return notFound();
+    }
+
     // Enforce protocol prefix to prevent relative redirect issues
     if (!/^https?:\/\//i.test(targetUrl)) {
       targetUrl = `https://${targetUrl}`;
     }
+    
     redirect(targetUrl);
   } else {
-    // Redirect to home if shorturl is not found in database
     redirect("/");
   }
 }

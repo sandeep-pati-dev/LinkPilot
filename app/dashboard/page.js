@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { TableRowSkeleton, CardSkeleton } from '@/components/SkeletonLoader'
 
 export default function Dashboard() {
   const router = useRouter()
@@ -96,7 +97,6 @@ export default function Dashboard() {
       const result = await res.json()
       
       if (result.success) {
-        // Reload current page links
         loadLinks()
       } else {
         alert(result.message || "Failed to delete link.")
@@ -158,44 +158,74 @@ export default function Dashboard() {
   }
 
   const getLinkStatus = (expiresAt) => {
-    if (!expiresAt) return { label: "Active", style: "bg-green-700 text-green-150" }
+    if (!expiresAt) return { label: "Active", style: "bg-green-50 text-green-700 border border-green-200" }
     const expiry = new Date(expiresAt)
     const now = new Date()
     if (expiry <= now) {
-      return { label: "Expired", style: "bg-red-600 text-white" }
+      return { label: "Expired", style: "bg-red-50 text-red-700 border border-red-200" }
     }
     const diffMs = expiry - now
     const diffHours = diffMs / (60 * 60 * 1000)
     if (diffHours <= 24) {
-      return { label: "Expiring Soon", style: "bg-amber-600 text-white" }
+      return { label: "Expiring Soon", style: "bg-amber-50 text-amber-700 border border-amber-200" }
     }
-    return { label: "Active", style: "bg-green-700 text-green-150" }
+    return { label: "Active", style: "bg-green-50 text-green-700 border border-green-200" }
   }
 
+  const totalLinks = history.length
+  const totalClicks = history.reduce((sum, item) => sum + (item.clicks || 0), 0)
+
   return (
-    <div className="min-h-screen bg-purple-200 p-6 md:p-15">
-      <div className="max-w-6xl mx-auto animate-fade-in">
+    <div className="bg-zinc-50 py-12 px-4 md:px-8 max-w-6xl mx-auto">
+      <div className="animate-fade-in">
         
         {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
           <div>
-            <h1 className="text-4xl font-extrabold text-purple-950 font-serif">Analytics Dashboard</h1>
-            <p className="text-purple-900 font-medium mt-1">Smart links. Powerful insights.</p>
+            <h1 className="text-3xl font-extrabold text-slate-900 font-serif tracking-tight">Analytics Dashboard</h1>
+            <p className="text-slate-500 text-xs md:text-sm mt-1">Smart links. Powerful insights.</p>
           </div>
-          <Link href="/shorten" className="bg-purple-700 hover:bg-purple-800 text-white font-bold py-3 px-6 rounded-2xl transition duration-200 hover:cursor-pointer shadow-md text-sm shrink-0">
+          <Link href="/shorten" className="bg-violet-600 hover:bg-violet-700 text-white font-bold py-2.5 px-5 rounded-xl transition duration-150 shadow-xs text-xs shrink-0 cursor-pointer focus-ring">
             + Shorten New Link
           </Link>
         </div>
 
         {/* Error State */}
         {error && (
-          <div className="mb-6 p-4 bg-red-100 border border-red-405 text-red-700 rounded-2xl font-semibold">
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-800 rounded-2xl text-sm font-semibold">
             ⚠️ {error}
           </div>
         )}
 
-        {/* Filter Toolbar Panel (Requirement 3) */}
-        <div className="bg-purple-300 p-6 rounded-3xl shadow-md border border-purple-400 mb-8 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        {/* Global Summary Metrics (Pulsing Card Skeletons on loading) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+          {loading && history.length === 0 ? (
+            Array.from({ length: 3 }).map((_, i) => <CardSkeleton key={i} />)
+          ) : (
+            <>
+              <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-xs">
+                <span className="text-slate-500 text-[10px] font-extrabold uppercase tracking-wider block font-serif">Total Shortened Links</span>
+                <span className="text-3xl font-black text-slate-900 mt-2 block">{totalLinks}</span>
+              </div>
+              <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-xs">
+                <span className="text-slate-500 text-[10px] font-extrabold uppercase tracking-wider block font-serif">Total Clicks (Human)</span>
+                <span className="text-3xl font-black text-slate-900 mt-2 block">
+                  {totalClicks.toLocaleString()}
+                </span>
+              </div>
+              <div className="bg-white border border-slate-200 p-6 rounded-2xl shadow-xs sm:col-span-2 lg:col-span-1">
+                <span className="text-slate-500 text-[10px] font-extrabold uppercase tracking-wider block font-serif">Status Summary</span>
+                <div className="text-sm font-bold text-slate-900 mt-3 flex items-center gap-3">
+                  <span className="px-2.5 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200 text-xs font-black">Active Links</span>
+                  <span>{history.filter(item => getLinkStatus(item.expiresAt).label === "Active").length}</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Filter Toolbar Panel */}
+        <div className="bg-white border border-slate-200 p-6 rounded-3xl shadow-xs mb-8 flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
           
           {/* Search form */}
           <form onSubmit={handleSearchSubmit} className="flex gap-2 flex-1 max-w-sm shrink-0">
@@ -204,23 +234,23 @@ export default function Dashboard() {
               placeholder="Search destination or alias..." 
               value={searchVal}
               onChange={e => setSearchVal(e.target.value)}
-              className="px-3.5 py-2.5 outline-purple-600 w-full border border-purple-400 rounded-2xl bg-white text-xs md:text-sm font-semibold text-slate-800"
+              className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-200 rounded-xl bg-white text-xs md:text-sm font-semibold text-slate-800 focus-ring"
             />
-            <button type="submit" className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-4 py-2 rounded-2xl text-xs hover:cursor-pointer transition duration-200 shadow-sm shrink-0">
+            <button type="submit" className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-4 py-2 rounded-xl text-xs hover:cursor-pointer transition duration-150 shadow-xs shrink-0 focus-ring">
               Search
             </button>
           </form>
 
-          {/* Filtering Dropdowns */}
+          {/* Filtering selectors */}
           <div className="flex flex-wrap gap-3 items-center">
             
             {/* Tag Filter */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-extrabold uppercase text-purple-900 tracking-wider mb-1 font-serif">Filter by Tag</label>
+              <label className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider mb-1 font-serif">Filter by Tag</label>
               <select 
                 value={tag} 
                 onChange={e => handleFilterChange(e.target.value, "tag")}
-                className="px-3 py-2 outline-purple-600 rounded-2xl border border-purple-400 bg-white font-bold text-xs cursor-pointer text-purple-950"
+                className="px-3 py-2 outline-violet-500 rounded-xl border border-slate-200 bg-white font-bold text-xs cursor-pointer text-slate-800"
               >
                 <option value="">All Tags</option>
                 <option value="Work">Work</option>
@@ -234,11 +264,11 @@ export default function Dashboard() {
 
             {/* Status Filter */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-extrabold uppercase text-purple-900 tracking-wider mb-1 font-serif">Filter by Status</label>
+              <label className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider mb-1 font-serif">Filter by Status</label>
               <select 
                 value={status} 
                 onChange={e => handleFilterChange(e.target.value, "status")}
-                className="px-3 py-2 outline-purple-600 rounded-2xl border border-purple-400 bg-white font-bold text-xs cursor-pointer text-purple-950"
+                className="px-3 py-2 outline-violet-500 rounded-xl border border-slate-200 bg-white font-bold text-xs cursor-pointer text-slate-800"
               >
                 <option value="all">All Statuses</option>
                 <option value="active">Active</option>
@@ -249,11 +279,11 @@ export default function Dashboard() {
 
             {/* Sort Filter */}
             <div className="flex flex-col">
-              <label className="text-[10px] font-extrabold uppercase text-purple-900 tracking-wider mb-1 font-serif">Sort Listings</label>
+              <label className="text-[10px] font-extrabold uppercase text-slate-500 tracking-wider mb-1 font-serif">Sort Listings</label>
               <select 
                 value={sortBy} 
                 onChange={e => handleFilterChange(e.target.value, "sortBy")}
-                className="px-3 py-2 outline-purple-600 rounded-2xl border border-purple-400 bg-white font-bold text-xs cursor-pointer text-purple-950"
+                className="px-3 py-2 outline-violet-500 rounded-xl border border-slate-200 bg-white font-bold text-xs cursor-pointer text-slate-800"
               >
                 <option value="newest">Newest First</option>
                 <option value="clicks">Most Clicks</option>
@@ -265,57 +295,57 @@ export default function Dashboard() {
         </div>
 
         {/* Links Table/Listings Panel */}
-        <div className="bg-purple-300 p-6 rounded-2xl shadow-lg border border-purple-400 mb-8">
-          <div className="flex justify-between items-center mb-5 border-b border-purple-350 pb-3">
-            <h2 className="text-2xl font-bold font-serif text-purple-950">Shortened Links ({pagination.total})</h2>
-            {tag && <span className="bg-purple-700 text-white font-bold px-3 py-1 rounded-full text-xs uppercase tracking-wide">Tag: {tag}</span>}
+        <div className="bg-white border border-slate-200 p-6 md:p-8 rounded-3xl shadow-xs mb-8">
+          <div className="flex justify-between items-center mb-6 border-b border-slate-100 pb-3">
+            <h2 className="text-xl font-bold font-serif text-slate-900">Shortened Links ({pagination.total})</h2>
+            {tag && <span className="bg-violet-100 text-violet-850 font-bold px-3 py-1 rounded-full text-xs uppercase tracking-wide">Tag: {tag}</span>}
           </div>
 
-          {loading && history.length === 0 ? (
-            <div className="flex flex-col justify-center items-center py-20 bg-purple-250 border border-dashed border-purple-400 rounded-2xl">
-              <div className="w-10 h-10 border-4 border-purple-700 border-t-transparent rounded-full animate-spin"></div>
-              <p className="mt-4 text-purple-950 font-serif font-bold text-sm">Querying matching links...</p>
-            </div>
-          ) : history.length === 0 ? (
-            <div className="text-center py-20 text-slate-800 font-bold bg-purple-250 border border-dashed border-purple-400 rounded-2xl">
-              📭 No links found matching the filter selection.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs md:text-sm">
-                <thead>
-                  <tr className="border-b border-purple-400 text-purple-950 font-bold font-serif">
-                    <th className="p-4">Short URL & Expiration</th>
-                    <th className="p-4">Destination URL</th>
-                    <th className="p-4 text-center">Tags</th>
-                    <th className="p-4 text-center">Clicks</th>
-                    <th className="p-4 text-center">Status</th>
-                    <th className="p-4 text-center">Actions</th>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs md:text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 font-bold font-serif uppercase tracking-wider text-[10px]">
+                  <th className="p-4 pl-0">Short URL & Expiration</th>
+                  <th className="p-4">Destination URL</th>
+                  <th className="p-4 text-center">Tags</th>
+                  <th className="p-4 text-center">Clicks</th>
+                  <th className="p-4 text-center">Status</th>
+                  <th className="p-4 text-center pr-0">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  // Pulse skeleton rows during API load (Requirement 6)
+                  Array.from({ length: 5 }).map((_, idx) => <TableRowSkeleton key={idx} />)
+                ) : history.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="text-center py-20 text-slate-500 font-medium font-serif bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                      📭 No links found matching the filter selection.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {history.map((item, index) => {
+                ) : (
+                  history.map((item, index) => {
                     const status = getLinkStatus(item.expiresAt);
                     const host = typeof window !== 'undefined' ? window.location.origin : '';
                     const fullShortUrl = `${host}/${item.shorturl}`;
                     const expLabel = item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "Never Expires";
 
                     return (
-                      <tr key={index} className="border-b border-purple-455 hover:bg-purple-250 transition-colors">
+                      <tr key={index} className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
                         
                         {/* Short URL alias & expiration */}
-                        <td className="p-4">
-                          <div className="font-bold text-purple-900 whitespace-nowrap">
-                            <Link target="_blank" href={fullShortUrl} className="underline break-all">
+                        <td className="p-4 pl-0">
+                          <div className="font-bold text-slate-900 whitespace-nowrap">
+                            <Link target="_blank" href={fullShortUrl} className="text-violet-650 hover:text-violet-800 underline break-all focus-ring rounded-md">
                               /{item.shorturl}
                             </Link>
-                            {item.isProtected && <span className="ml-2 text-xs" title="Password Protected">🔒</span>}
+                            {item.isProtected && <span className="ml-1.5 text-xs" title="Password Protected">🔒</span>}
                           </div>
-                          <span className="text-[10px] text-slate-700 block font-semibold mt-1">Expiry: {expLabel}</span>
+                          <span className="text-[10px] text-slate-500 block font-semibold mt-1">Expiry: {expLabel}</span>
                         </td>
 
                         {/* Destination URL */}
-                        <td className="p-4 max-w-[200px] truncate text-slate-800 font-medium font-mono" title={item.url}>
+                        <td className="p-4 max-w-[200px] truncate text-slate-600 font-medium font-mono" title={item.url}>
                           {item.url}
                         </td>
 
@@ -324,76 +354,78 @@ export default function Dashboard() {
                           {item.tags && item.tags.length > 0 ? (
                             <div className="flex flex-wrap justify-center gap-1">
                               {item.tags.map(t => (
-                                <span key={t} className="bg-purple-200 text-purple-900 text-[9px] font-bold px-1.5 py-0.5 rounded border border-purple-355 shadow-sm">
+                                <span key={t} className="bg-slate-100 text-slate-700 text-[9px] font-bold px-1.5 py-0.5 rounded border border-slate-200">
                                   {t}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <span className="text-slate-600 text-xs italic">-</span>
+                            <span className="text-slate-400 text-xs italic">-</span>
                           )}
                         </td>
 
                         {/* Clicks */}
-                        <td className="p-4 text-center font-bold text-purple-950">
+                        <td className="p-4 text-center font-bold text-slate-800">
                           {(item.clicks || 0).toLocaleString()}
                         </td>
 
                         {/* Status */}
                         <td className="p-4 text-center">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase ${status.style}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${status.style}`}>
                             {status.label}
                           </span>
                         </td>
 
                         {/* Actions */}
-                        <td className="p-4 text-center flex justify-center gap-1.5 whitespace-nowrap">
-                          <Link 
-                            href={`/dashboard/links/${item.shorturl}/analytics`}
-                            className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200 shadow-sm"
-                          >
-                            📊 Analytics
-                          </Link>
-                          <button 
-                            onClick={() => openEditModal(item)}
-                            className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200 shadow-sm"
-                          >
-                            ✏️ Edit
-                          </button>
-                          <button 
-                            onClick={() => handleDelete(item.shorturl)}
-                            className="bg-red-700 hover:bg-red-800 text-white font-bold px-2.5 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200 shadow-sm"
-                          >
-                            🗑️ Delete
-                          </button>
+                        <td className="p-4 text-center pr-0">
+                          <div className="flex justify-center gap-1.5 whitespace-nowrap">
+                            <Link 
+                              href={`/dashboard/links/${item.shorturl}/analytics`}
+                              className="border border-violet-200 text-violet-700 hover:bg-violet-50 bg-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 focus-ring"
+                            >
+                              📊 Stats
+                            </Link>
+                            <button 
+                              onClick={() => openEditModal(item)}
+                              className="border border-slate-200 text-slate-700 hover:bg-slate-50 bg-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 focus-ring"
+                            >
+                              ✏] Edit
+                            </button>
+                            <button 
+                              onClick={() => handleDelete(item.shorturl)}
+                              className="border border-red-200 text-red-700 hover:bg-red-50 bg-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 focus-ring"
+                            >
+                              🗑] Delete
+                            </button>
+                          </div>
                         </td>
 
                       </tr>
                     )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
 
-          {/* Pagination Footer controls (Requirement 8) */}
-          {pagination.pages > 1 && (
-            <div className="flex justify-between items-center mt-6 pt-4 border-t border-purple-400">
-              <span className="text-xs md:text-sm font-semibold text-purple-900">
+          {/* Pagination Footer controls */}
+          {!loading && pagination.pages > 1 && (
+            <div className="flex justify-between items-center mt-6 pt-4 border-t border-slate-100">
+              <span className="text-xs md:text-sm font-semibold text-slate-500">
                 Page {pagination.currentPage} of {pagination.pages}
               </span>
               <div className="flex gap-2">
                 <button
                   disabled={page <= 1}
                   onClick={() => setPage(prev => Math.max(prev - 1, 1))}
-                  className="bg-purple-700 hover:bg-purple-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-4 py-2 rounded-2xl text-xs hover:cursor-pointer transition duration-200 shadow-sm"
+                  className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 focus-ring"
                 >
                   ← Previous
                 </button>
                 <button
                   disabled={page >= pagination.pages}
                   onClick={() => setPage(prev => Math.min(prev + 1, pagination.pages))}
-                  className="bg-purple-700 hover:bg-purple-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold px-4 py-2 rounded-2xl text-xs hover:cursor-pointer transition duration-200 shadow-sm"
+                  className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 disabled:opacity-40 disabled:cursor-not-allowed font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 focus-ring"
                 >
                   Next →
                 </button>
@@ -405,42 +437,42 @@ export default function Dashboard() {
 
       {/* Edit Link Modal (Requirement 5) */}
       {editingLink && (
-        <div className="fixed inset-0 bg-slate-900/70 flex justify-center items-center z-50 p-4 animate-fade-in">
-          <div className="bg-purple-300 p-8 rounded-3xl max-w-md w-full shadow-2xl border border-purple-400">
-            <h3 className="text-2xl font-bold font-serif text-purple-950 mb-5">Edit Short Link (/{editingLink.shorturl})</h3>
+        <div className="fixed inset-0 bg-slate-900/30 flex justify-center items-center z-50 p-4 animate-fade-in">
+          <div className="bg-white p-8 rounded-3xl max-w-md w-full shadow-lg border border-slate-200">
+            <h3 className="text-xl font-bold font-serif text-slate-900 mb-5">Edit Short Link (/{editingLink.shorturl})</h3>
             
             <form onSubmit={handleSaveEdit} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1 font-serif">Original URL</label>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 font-serif">Original URL</label>
                 <input 
                   type="text" 
                   value={editUrl} 
                   onChange={e => setEditUrl(e.target.value)} 
-                  className="px-3.5 py-2 w-full border rounded-xl font-semibold bg-white text-sm text-slate-800 outline-purple-600"
+                  className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-200 rounded-xl font-medium bg-white text-sm text-slate-800 focus-ring"
                   required 
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1 font-serif">Expiration Date</label>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 font-serif">Expiration Date</label>
                 <input 
                   type="datetime-local" 
                   value={editExpiresAt} 
                   onChange={e => setEditExpiresAt(e.target.value)} 
-                  className="px-3.5 py-2 w-full border rounded-xl font-semibold bg-white text-sm cursor-pointer text-slate-800 outline-purple-600"
+                  className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-200 rounded-xl font-medium bg-white text-sm cursor-pointer text-slate-800 focus-ring"
                 />
                 <button 
                   type="button" 
                   onClick={() => setEditExpiresAt("")}
-                  className="text-[10px] text-purple-800 hover:text-purple-950 font-bold mt-1 block"
+                  className="text-[10px] text-violet-700 hover:text-violet-900 font-bold mt-1.5 block cursor-pointer"
                 >
                   Clear Expiration (Never Expires)
                 </button>
               </div>
 
-              {/* Tag Categories Modifiers (Requirement 2) */}
+              {/* Tag Categories Modifiers */}
               <div>
-                <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider mb-1.5 font-serif">Tags / Categories</label>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 font-serif">Tags / Categories</label>
                 <div className="flex flex-wrap gap-1.5">
                   {["Work", "Personal", "Marketing", "College", "Projects", "Social"].map(tagItem => {
                     const isSelected = editTags.includes(tagItem)
@@ -449,7 +481,7 @@ export default function Dashboard() {
                         key={tagItem}
                         type="button"
                         onClick={() => handleEditTagToggle(tagItem)}
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition duration-200 cursor-pointer ${isSelected ? "bg-purple-700 text-white border-purple-700 shadow-sm" : "bg-white text-purple-900 border-purple-400 hover:bg-purple-250"}`}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition duration-150 cursor-pointer ${isSelected ? "bg-violet-600 text-white border-violet-600 shadow-xs" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
                       >
                         {tagItem}
                       </button>
@@ -459,7 +491,7 @@ export default function Dashboard() {
               </div>
 
               <div>
-                <label className="flex items-center gap-2 font-bold font-serif text-slate-800 hover:cursor-pointer select-none text-xs md:text-sm">
+                <label className="flex items-center gap-2 font-bold font-serif text-slate-700 hover:cursor-pointer select-none text-xs md:text-sm">
                   <input 
                     type="checkbox" 
                     checked={editPasswordEnabled} 
@@ -467,18 +499,18 @@ export default function Dashboard() {
                       setEditPasswordEnabled(e.target.checked);
                       if (!e.target.checked) setEditPassword("");
                     }}
-                    className="w-4 h-4 rounded text-purple-700 bg-white border border-purple-400 cursor-pointer"
+                    className="w-4 h-4 rounded text-violet-650 bg-white border border-slate-300 cursor-pointer focus-ring"
                   />
                   Protect this link with a password
                 </label>
                 {editPasswordEnabled && (
-                  <div className="mt-2">
+                  <div className="mt-2.5">
                     <input
                       type="password"
                       placeholder={editingLink.isProtected ? "Enter new password (leave blank to keep current)" : "Enter Access Password"}
                       value={editPassword}
                       onChange={e => setEditPassword(e.target.value)}
-                      className="px-3.5 py-2 w-full border rounded-xl font-semibold bg-white text-sm text-slate-800 outline-purple-600"
+                      className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-200 rounded-xl font-medium bg-white text-sm text-slate-800 focus-ring"
                       required={!editingLink.isProtected}
                     />
                   </div>
@@ -489,14 +521,14 @@ export default function Dashboard() {
                 <button 
                   type="submit" 
                   disabled={saving}
-                  className="flex-1 bg-purple-700 hover:bg-purple-800 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer shadow-md"
+                  className="flex-1 bg-violet-600 hover:bg-violet-700 text-white font-bold py-2.5 rounded-xl text-xs transition duration-150 shadow-xs cursor-pointer focus-ring"
                 >
                   {saving ? "Saving..." : "Save Changes"}
                 </button>
                 <button 
                   type="button" 
                   onClick={() => setEditingLink(null)}
-                  className="flex-1 bg-slate-800 hover:bg-slate-950 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer"
+                  className="flex-1 text-slate-500 hover:bg-slate-50 border border-slate-200 font-bold py-2.5 rounded-xl text-xs transition duration-150 cursor-pointer focus-ring"
                 >
                   Cancel
                 </button>

@@ -1,7 +1,5 @@
 "use client"
-import React from 'react'
-import { useState, useEffect } from 'react'
-import Image from 'next/image'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
 
@@ -140,7 +138,6 @@ const Shorten = () => {
            } else {
               alert(result.message || "Failed to generate short URL.");
            }
-           console.log(result);
          })
         .catch((error) => {
            console.error(error);
@@ -149,18 +146,18 @@ const Shorten = () => {
     };
 
     const getLinkStatus = (expiresAt) => {
-      if (!expiresAt) return { label: "Active", style: "bg-green-700 text-green-150" };
+      if (!expiresAt) return { label: "Active", style: "bg-green-100 text-green-800" };
       const expiry = new Date(expiresAt);
       const now = new Date();
       if (expiry <= now) {
-        return { label: "Expired", style: "bg-red-600 text-white" };
+        return { label: "Expired", style: "bg-red-100 text-red-800" };
       }
       const diffMs = expiry - now;
       const diffHours = diffMs / (60 * 60 * 1000);
       if (diffHours <= 24) {
-        return { label: "Expiring Soon", style: "bg-amber-600 text-white" };
+        return { label: "Expiring Soon", style: "bg-amber-100 text-amber-800" };
       }
-      return { label: "Active", style: "bg-green-700 text-green-150" };
+      return { label: "Active", style: "bg-green-100 text-green-800" };
     };
 
     const copyToClipboard = (text) => {
@@ -191,210 +188,244 @@ const Shorten = () => {
     };
 
   return (
-    <div className='min-h-[50vh] md:min-h-[120vh] bg-purple-400 p-15 pb-60'>
-      <div className='flex justify-center pb-10'><h1 className='text-4xl text-purple-800 font-black text-center'>LinkPulse - Smart links. Powerful insights.</h1></div>
-        <div className='mx-auto max-w-xl bg-purple-300 p-10 rounded-2xl'>
-          <h1 className='flex justify-center font-bold font-serif text-3xl mb-5'>Generate your short URLs</h1>
-            <div className='mt-3'>
-              <label className="block text-sm font-bold mb-1 font-serif text-slate-800">Destination URL</label>
-              <input className='px-3 py-2 outline-purple-600 w-full border rounded-2xl mb-5 font-semibold bg-white' type='text' placeholder='Enter your full URL to shorten (e.g. google.com)' value={url} onChange={e=>{seturl(e.target.value)}} />
-              
-              <label className="block text-sm font-bold mb-1 font-serif text-slate-800">Custom Alias (optional)</label>
-              <input className='px-3 py-2 outline-purple-600 w-full border rounded-2xl mb-5 font-semibold bg-white' type='text' placeholder='Pick your custom short link (optional)' value={shorturl} onChange={handleAliasChange}/>
-              {aliasError && <p className='text-red-700 text-xs font-bold -mt-4 mb-4 px-2'>{aliasError}</p>}
-              
-              <label className="block text-sm font-bold mb-1 font-serif text-slate-800">Link Expiration</label>
-              <select 
-                value={expiration} 
-                onChange={e => setExpiration(e.target.value)} 
-                className="px-3 py-2 outline-purple-600 w-full border rounded-2xl mb-5 font-semibold bg-white cursor-pointer"
-              >
-                <option value="never">Never expires</option>
-                <option value="1h">1 hour</option>
-                <option value="24h">24 hours</option>
-                <option value="7d">7 days</option>
-                <option value="30d">30 days</option>
-                <option value="custom">Custom expiration date/time</option>
-              </select>
+    <div className='min-h-[80vh] bg-zinc-50 py-12 px-4 md:px-8 max-w-5xl mx-auto'>
+      
+      {/* Title */}
+      <div className='text-center mb-10'>
+        <h1 className='text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight font-serif'>Generate Short URL</h1>
+        <p className='text-slate-500 text-sm mt-2'>Smart links. Powerful insights.</p>
+      </div>
 
-              {expiration === "custom" && (
-                <div className="mb-5">
-                  <label className="block text-sm font-bold mb-1 font-serif text-slate-800">Choose Custom Date/Time</label>
-                  <input 
-                    type="datetime-local" 
-                    min={new Date(new Date().getTime() + 60 * 1000).toISOString().slice(0, 16)} 
-                    value={customExpiresAt}
-                    onChange={e => setCustomExpiresAt(e.target.value)}
-                    className="px-3 py-2 outline-purple-600 w-full border rounded-2xl font-semibold bg-white cursor-pointer"
-                  />
-                </div>
-              )}
+      {/* Main Creation Card */}
+      <div className='max-w-xl mx-auto bg-white border border-slate-200 p-8 rounded-3xl shadow-sm'>
+        <div className='space-y-5'>
+          
+          {/* Destination URL */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 font-serif">Destination URL</label>
+            <input 
+              type='text' 
+              placeholder='Enter your full URL (e.g. google.com)' 
+              value={url} 
+              onChange={e => seturl(e.target.value)} 
+              className='px-3.5 py-2.5 outline-violet-500 w-full border border-slate-250 rounded-xl font-medium bg-white text-sm text-slate-800'
+            />
+          </div>
+          
+          {/* Custom Alias */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 font-serif">Custom Alias (optional)</label>
+            <input 
+              type='text' 
+              placeholder='Pick your custom short link' 
+              value={shorturl} 
+              onChange={handleAliasChange}
+              className='px-3.5 py-2.5 outline-violet-500 w-full border border-slate-250 rounded-xl font-medium bg-white text-sm text-slate-800'
+            />
+            {aliasError && <p className='text-red-700 text-xs font-bold mt-1.5 px-1'>{aliasError}</p>}
+          </div>
+          
+          {/* Link Expiration */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 font-serif">Link Expiration</label>
+            <select 
+              value={expiration} 
+              onChange={e => setExpiration(e.target.value)} 
+              className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-250 rounded-xl font-bold bg-white text-sm cursor-pointer text-slate-850"
+            >
+              <option value="never">Never expires</option>
+              <option value="1h">1 hour</option>
+              <option value="24h">24 hours</option>
+              <option value="7d">7 days</option>
+              <option value="30d">30 days</option>
+              <option value="custom">Custom expiration date/time</option>
+            </select>
 
-              {/* Tags Selector Options */}
-              <div className="mb-5">
-                <label className="block text-sm font-bold mb-1.5 font-serif text-slate-800">Tags / Categories (optional)</label>
-                <div className="flex flex-wrap gap-2">
-                  {["Work", "Personal", "Marketing", "College", "Projects", "Social"].map(tag => {
-                    const isSelected = selectedTags.includes(tag);
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => handleTagToggle(tag)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition duration-200 border cursor-pointer ${isSelected ? "bg-purple-700 text-white border-purple-700 shadow-sm" : "bg-white text-purple-900 border-purple-400 hover:bg-purple-250"}`}
-                      >
-                        {tag}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Password Protection Toggle */}
-              <div className="mb-5">
-                <label className="flex items-center gap-2 font-bold font-serif text-slate-800 hover:cursor-pointer select-none">
-                  <input 
-                    type="checkbox" 
-                    checked={passwordEnabled} 
-                    onChange={e => {
-                      setPasswordEnabled(e.target.checked);
-                      if (!e.target.checked) setLinkPassword(""); // Clear password input if disabled
-                    }}
-                    className="w-4 h-4 rounded text-purple-700 bg-white border border-purple-400 cursor-pointer"
-                  />
-                  Protect this link with a password
-                </label>
-                {passwordEnabled && (
-                  <input
-                    type="password"
-                    placeholder="Enter Access Password"
-                    value={linkPassword}
-                    onChange={e => setLinkPassword(e.target.value)}
-                    className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-2xl font-semibold bg-white text-sm mt-2"
-                    required
-                  />
-                )}
-              </div>
-
-              <button onClick={generate} disabled={!!aliasError} className={`bg-purple-700 p-3 rounded-2xl text-white font-bold w-full mt-2 mb-3 ${aliasError ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}>Generate Short URL</button>
-            </div>
-
-            {generated && (
-              <div className='mb-5 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between bg-purple-250 p-4 rounded-xl border border-purple-400'>
-                <div className="truncate max-w-[280px]">
-                  <span className='font-bold text-lg text-purple-950 block'>Your Link:</span>
-                  <code> 
-                    <Link target="_blank" href={generated} className="text-purple-800 font-bold underline break-all">{generated}</Link>
-                  </code>
-                </div>
-                <button 
-                  onClick={() => openQrModal({ shorturl: generated.split("/").pop(), fullShortUrl: generated })}
-                  className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200 shrink-0"
-                >
-                  📱 QR Code
-                </button>
+            {expiration === "custom" && (
+              <div className="mt-3">
+                <label className="block text-xs font-bold text-slate-650 uppercase tracking-wider mb-1.5 font-serif">Choose Custom Date/Time</label>
+                <input 
+                  type="datetime-local" 
+                  min={new Date(new Date().getTime() + 60 * 1000).toISOString().slice(0, 16)} 
+                  value={customExpiresAt}
+                  onChange={e => setCustomExpiresAt(e.target.value)}
+                  className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-250 rounded-xl font-semibold bg-white text-sm cursor-pointer text-slate-800"
+                />
               </div>
             )}
-            
-            <div className="relative w-full h-65">
-              <Image className="mix-blend-darken rounded-2xl" src="/generate.jpg" alt="generate_img" width={500} height={500} />
+          </div>
+
+          {/* Tags Categories */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 font-serif">Tags / Categories (optional)</label>
+            <div className="flex flex-wrap gap-2">
+              {["Work", "Personal", "Marketing", "College", "Projects", "Social"].map(tag => {
+                const isSelected = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => handleTagToggle(tag)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition duration-150 border cursor-pointer ${isSelected ? "bg-violet-600 text-white border-violet-600 shadow-xs" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
+                  >
+                    {tag}
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          {/* Password Protection */}
+          <div className="border-t border-slate-100 pt-4 mt-4">
+            <label className="flex items-center gap-2 font-bold font-serif text-slate-700 hover:cursor-pointer select-none text-sm">
+              <input 
+                type="checkbox" 
+                checked={passwordEnabled} 
+                onChange={e => {
+                  setPasswordEnabled(e.target.checked);
+                  if (!e.target.checked) setLinkPassword("");
+                }}
+                className="w-4 h-4 rounded text-violet-600 bg-white border border-slate-300 cursor-pointer focus-ring"
+              />
+              Protect this link with a password
+            </label>
+            {passwordEnabled && (
+              <input
+                type="password"
+                placeholder="Enter Access Password"
+                value={linkPassword}
+                onChange={e => setLinkPassword(e.target.value)}
+                className="px-3.5 py-2.5 outline-violet-500 w-full border border-slate-250 rounded-xl font-medium bg-white text-sm mt-3 text-slate-800"
+                required
+              />
+            )}
+          </div>
+
+          <button 
+            onClick={generate} 
+            disabled={!!aliasError} 
+            className={`bg-violet-600 hover:bg-violet-700 text-white font-bold py-3 rounded-xl w-full text-sm mt-3 transition duration-150 shadow-md focus-ring ${aliasError ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}
+          >
+            Generate Short URL
+          </button>
         </div>
 
-        {history.length > 0 && (
-          <div className='mx-auto max-w-4xl bg-purple-300 p-8 rounded-2xl mt-10 shadow-lg'>
-            <h2 className='text-2xl font-bold font-serif mb-5 text-center text-purple-900'>Recently Shortened Links</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs md:text-sm">
-                <thead>
-                  <tr className="border-b border-purple-400 text-purple-950 font-bold font-serif">
-                    <th className="p-3">Original Link</th>
-                    <th className="p-3">Short URL</th>
-                    <th className="p-3 text-center">Status</th>
-                    <th className="p-3 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((item, index) => {
-                    const status = getLinkStatus(item.expiresAt);
-                    return (
-                      <tr key={index} className="border-b border-purple-455 hover:bg-purple-250 transition-colors">
-                        <td className="p-3 truncate max-w-[200px] font-medium text-slate-800" title={item.url}>{item.url}</td>
-                        <td className="p-3">
-                          <Link target="_blank" href={item.fullShortUrl} className="text-purple-800 font-bold underline break-all font-serif">
+        {/* Shorten Success Card */}
+        {generated && (
+          <div className='mt-6 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between bg-violet-50 border border-violet-100 p-5 rounded-2xl animate-fade-in'>
+            <div className="truncate max-w-[280px]">
+              <span className='font-bold text-xs text-violet-800 uppercase block tracking-wider font-serif'>Short Link Created:</span>
+              <code> 
+                <Link target="_blank" href={generated} className="text-violet-700 font-extrabold text-sm underline break-all">{generated}</Link>
+              </code>
+            </div>
+            <button 
+              onClick={() => openQrModal({ shorturl: generated.split("/").pop(), fullShortUrl: generated })}
+              className="bg-violet-600 hover:bg-violet-700 text-white font-bold px-4 py-2 rounded-xl text-xs hover:cursor-pointer transition duration-150 shadow-xs shrink-0 focus-ring"
+            >
+              📱 QR Code
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Recent Activity Table (Requirement 10) */}
+      {history.length > 0 && (
+        <div className='bg-white border border-slate-200 p-6 md:p-8 rounded-3xl shadow-sm mt-12 max-w-4xl mx-auto'>
+          <h2 className='text-xl font-bold font-serif mb-5 text-slate-900'>Recently Shortened Links</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs md:text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 font-bold font-serif uppercase tracking-wider text-[10px]">
+                  <th className="p-3 pl-0">Original Link</th>
+                  <th className="p-3">Short URL</th>
+                  <th className="p-3 text-center">Status</th>
+                  <th className="p-3 text-center pr-0">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((item, index) => {
+                  const status = getLinkStatus(item.expiresAt);
+                  return (
+                    <tr key={index} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                      <td className="p-3 pl-0 truncate max-w-[220px] font-medium text-slate-650" title={item.url}>{item.url}</td>
+                      <td className="p-3">
+                        <div className="flex items-center gap-1.5">
+                          <Link target="_blank" href={item.fullShortUrl} className="text-violet-650 font-bold underline break-all">
                             /{item.shorturl}
                           </Link>
-                          {item.isProtected && <span className="ml-2 text-xs" title="Password Protected">🔒</span>}
-                          
-                          {/* Render tags */}
-                          {item.tags && item.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {item.tags.map(t => (
-                                <span key={t} className="bg-purple-200 text-purple-900 text-[9px] font-bold px-1.5 py-0.5 rounded border border-purple-300">
-                                  {t}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-3 text-center">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase ${status.style}`}>
-                            {status.label}
-                          </span>
-                        </td>
-                        <td className="p-3 text-center flex justify-center gap-2">
+                          {item.isProtected && <span className="text-xs" title="Password Protected">🔒</span>}
+                        </div>
+                        {item.tags && item.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {item.tags.map(t => (
+                              <span key={t} className="bg-slate-100 text-slate-600 text-[9px] font-bold px-1.5 py-0.5 rounded border border-slate-200">
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${status.style}`}>
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="p-3 text-center pr-0">
+                        <div className="flex justify-center gap-2">
                           <button 
                             onClick={() => copyToClipboard(item.fullShortUrl)} 
-                            className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200"
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 shadow-xs focus-ring"
                           >
                             Copy
                           </button>
                           <button 
                             onClick={() => openQrModal(item)} 
-                            className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200"
+                            className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 shadow-xs focus-ring"
                           >
                             QR Code
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* QR Code Modal Overlay Dialog */}
-        {activeQrLink && (
-          <div className="fixed inset-0 bg-slate-900/70 flex justify-center items-center z-50 p-4">
-            <div className="bg-purple-300 p-8 rounded-3xl max-w-sm w-full shadow-2xl border border-purple-400 text-center relative">
-              <h3 className="text-2xl font-bold font-serif text-purple-950 mb-1">QR Code</h3>
-              <p className="text-sm font-semibold text-purple-900 mb-5 truncate px-4" title={activeQrLink.fullShortUrl}>
-                /{activeQrLink.shorturl}
-              </p>
-              
-              <div className="bg-white p-3 rounded-2xl inline-block shadow-inner mb-6">
-                <img src={qrDataUrl} alt="QR Code" className="w-52 h-52 mx-auto rounded-lg" />
-              </div>
-              
-              <div className="flex flex-col gap-3">
-                <button 
-                  onClick={downloadQr}
-                  className="bg-purple-700 hover:bg-purple-800 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer"
-                >
-                  📥 Download PNG
-                </button>
-                <button 
-                  onClick={() => { setActiveQrLink(null); setQrDataUrl(""); }}
-                  className="bg-slate-800 hover:bg-slate-950 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
+      {/* QR Code Modal Overlay */}
+      {activeQrLink && (
+        <div className="fixed inset-0 bg-slate-900/30 flex justify-center items-center z-50 p-4">
+          <div className="bg-white p-8 rounded-3xl max-w-sm w-full shadow-lg border border-slate-200 text-center relative animate-fade-in">
+            <h3 className="text-xl font-bold font-serif text-slate-900 mb-1">QR Code</h3>
+            <p className="text-xs font-semibold text-slate-500 mb-5 truncate px-4" title={activeQrLink.fullShortUrl}>
+              /{activeQrLink.shorturl}
+            </p>
+            
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100 inline-block shadow-inner mb-6">
+              <img src={qrDataUrl} alt="QR Code" className="w-48 h-48 mx-auto rounded-lg" />
+            </div>
+            
+            <div className="flex flex-col gap-2">
+              <button 
+                onClick={downloadQr}
+                className="bg-violet-600 hover:bg-violet-700 text-white font-bold py-2.5 rounded-xl text-xs transition duration-150 cursor-pointer shadow-xs focus-ring"
+              >
+                📥 Download PNG
+              </button>
+              <button 
+                onClick={() => { setActiveQrLink(null); setQrDataUrl(""); }}
+                className="text-slate-500 hover:bg-slate-50 border border-slate-200 font-bold py-2.5 rounded-xl text-xs transition duration-150 cursor-pointer focus-ring"
+              >
+                Close
+              </button>
             </div>
           </div>
-        )}
+        </div>
+      )}
     </div>  
   )
 }

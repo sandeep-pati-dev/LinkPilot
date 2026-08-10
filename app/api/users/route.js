@@ -1,6 +1,7 @@
 import connectionToDatabase from "@/lib/mongodb";
 import Link from "@/models/Link";
 import { getUserFromSession } from "@/lib/auth";
+import { checkApiRateLimit } from "@/lib/rateLimit";
 import { NextResponse } from "next/server";
 
 const reservedKeywords = new Set([
@@ -30,24 +31,77 @@ export async function POST(request) {
   try {
     await connectionToDatabase();
     
-    // Check if the user is authenticated to claim ownership of the new link
+    // 1. Extract Client IP and check API Rate Limit (20 links/min per IP) (Requirement 10 & 18)
+    const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0] || "127.0.0.1";
+    const limitCheck = checkApiRateLimit(clientIp, "shorten", 20, 60 * 1000);
+    if (!limitCheck.success) {
+      return NextResponse.json(
+        { success: false, message: `Too many shortening requests. Please try again in ${limitCheck.remainingSeconds} seconds.` },
+        { status: 429 }
+      );
+    }
+
     const user = await getUserFromSession();
 
     const body = await request.json().catch(() => ({}));
     const { url, customAlias, shorturl, expiration, customExpiresAt, passwordEnabled, password, tags } = body;
     
-    // Accept either customAlias or shorturl for backward compatibility
     let aliasInput = customAlias || shorturl;
 
-    // 1. Destination URL Validation
+    // 2. Input Type Validations (NoSQL Injection & Input Hardening)
     if (!url || typeof url !== "string" || url.trim() === "") {
       return NextResponse.json(
         { success: false, message: "A valid destination URL is required." },
         { status: 400 }
       );
     }
+    if (aliasInput !== undefined && typeof aliasInput !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid alias format." },
+        { status: 400 }
+      );
+    }
+    if (expiration !== undefined && typeof expiration !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid expiration format." },
+        { status: 400 }
+      );
+    }
+    if (customExpiresAt !== undefined && typeof customExpiresAt !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid custom expiration format." },
+        { status: 400 }
+      );
+    }
+    if (passwordEnabled !== undefined && typeof passwordEnabled !== "boolean") {
+      return NextResponse.json(
+        { success: false, message: "Invalid password toggle format." },
+        { status: 400 }
+      );
+    }
+    if (password !== undefined && typeof password !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid password format." },
+        { status: 400 }
+      );
+    }
+    if (tags !== undefined && !Array.isArray(tags)) {
+      return NextResponse.json(
+        { success: false, message: "Tags must be an array of strings." },
+        { status: 400 }
+      );
+    }
 
     let destinationUrl = url.trim();
+
+    // 3. Open Redirect & Malicious Protocol Checks (Requirement 3 & 11)
+    if (/^(javascript|data|vbscript|file):/i.test(destinationUrl)) {
+      return NextResponse.json(
+        { success: false, message: "Malicious target URL protocol is blocked." },
+        { status: 400 }
+      );
+    }
+
     // Validate format structure
     try {
       let testUrl = destinationUrl;
@@ -62,7 +116,7 @@ export async function POST(request) {
       );
     }
 
-    // 2. Expiration Date Validation and Calculation
+    // 4. Expiration Calculation
     let resolvedExpiresAt = null;
     const now = new Date();
 
@@ -99,8 +153,8 @@ export async function POST(request) {
 
     let resolvedAlias = "";
 
-    if (aliasInput && typeof aliasInput === "string" && aliasInput.trim() !== "") {
-      // 3. Custom Alias Validation
+    if (aliasInput && aliasInput.trim() !== "") {
+      // 5. Custom Alias Validation
       const cleanedAlias = aliasInput.toLowerCase().trim();
 
       if (cleanedAlias.length < 3 || cleanedAlias.length > 30) {
@@ -130,13 +184,13 @@ export async function POST(request) {
       if (existing) {
         return NextResponse.json(
           { success: false, message: "Short URL alias already exists." },
-          { status: 409 } // 409 Conflict
+          { status: 409 }
         );
       }
 
       resolvedAlias = cleanedAlias;
     } else {
-      // 4. Fallback Auto-Generation (looping until unique)
+      // 6. Fallback Auto-Generation
       let isUnique = false;
       let attempts = 0;
       while (!isUnique && attempts < 10) {
@@ -159,14 +213,14 @@ export async function POST(request) {
       }
     }
 
-    // 5. Password Hashing (if enabled)
+    // 7. Password Hashing
     let hashedPassword = null;
     if (passwordEnabled && password) {
       const bcrypt = (await import("bcryptjs")).default;
       hashedPassword = await bcrypt.hash(password, 10);
     }
 
-    // 6. Tags selection mapping
+    // 8. Tags selection mapping
     let resolvedTags = [];
     if (tags && Array.isArray(tags)) {
       resolvedTags = tags
@@ -178,7 +232,7 @@ export async function POST(request) {
     const newLink = new Link({
       url: destinationUrl,
       shorturl: resolvedAlias,
-      customAlias: (aliasInput && typeof aliasInput === "string" && aliasInput.trim() !== "") ? resolvedAlias : undefined,
+      customAlias: (aliasInput && aliasInput.trim() !== "") ? resolvedAlias : undefined,
       expiresAt: resolvedExpiresAt,
       userId: user ? user._id : null,
       password: hashedPassword,
@@ -200,8 +254,9 @@ export async function POST(request) {
 
   } catch (err) {
     console.error("API Error in POST /api/users:", err);
+    // Conceal database message leakage (Requirement 17)
     return NextResponse.json(
-      { success: false, message: err?.message || "Internal Server Error" },
+      { success: false, message: "Internal Server Error" },
       { status: 500 }
     );
   }

@@ -9,7 +9,6 @@ export async function GET(request) {
   try {
     await connectionToDatabase();
 
-    // 1. Enforce Server-side session verification
     const user = await getUserFromSession();
     if (!user) {
       return NextResponse.json(
@@ -18,7 +17,6 @@ export async function GET(request) {
       );
     }
 
-    // 2. Parse query parameters
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search") || "";
     const tag = searchParams.get("tag") || "";
@@ -29,10 +27,8 @@ export async function GET(request) {
 
     const skip = (page - 1) * limit;
 
-    // 3. Build Match query structure
     const matchStage = { userId: user._id };
 
-    // Search query match (against destination URL or shorturl alias)
     if (search.trim() !== "") {
       const escapedSearch = search.replace(/[-\/\\^$*+?.()|[\]{}]/g, "\\$&"); // Escape regex chars
       matchStage.$or = [
@@ -41,12 +37,10 @@ export async function GET(request) {
       ];
     }
 
-    // Tag category match
     if (tag.trim() !== "") {
       matchStage.tags = tag.trim();
     }
 
-    // Status expiration match
     const now = new Date();
     if (status === "active") {
       matchStage.$and = matchStage.$and || [];
@@ -56,16 +50,14 @@ export async function GET(request) {
     } else if (status === "expired") {
       matchStage.expiresAt = { $ne: null, $lte: now };
     } else if (status === "expiring_soon") {
-      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Expiry within 24h
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000); 
       matchStage.expiresAt = { $gt: now, $lte: tomorrow };
     }
 
-    // 4. Formulate Aggregation Pipeline
     const pipeline = [
       { $match: matchStage }
     ];
 
-    // Join Click logs to resolve click totals
     pipeline.push(
       {
         $lookup: {
@@ -84,17 +76,15 @@ export async function GET(request) {
       },
       {
         $project: {
-          clickDocs: 0, // Exclude heavy click details to minimize size
-          password: 0   // Exclude password hashes for security (Requirement 9 of password checks)
+          clickDocs: 0,
+          password: 0
         }
       }
     );
 
-    // Sort preferences
     if (sortBy === "clicks") {
       pipeline.push({ $sort: { clicks: -1, createdAt: -1 } });
     } else if (sortBy === "expiration") {
-      // Sort links expiring soonest to the top (and never-expire links to the bottom)
       pipeline.push({
         $addFields: {
           hasExpiry: { $cond: [{ $eq: ["$expiresAt", null] }, 1, 0] }
@@ -102,11 +92,9 @@ export async function GET(request) {
       });
       pipeline.push({ $sort: { hasExpiry: 1, expiresAt: 1, createdAt: -1 } });
     } else {
-      // Default: newest links first
       pipeline.push({ $sort: { createdAt: -1 } });
     }
 
-    // Facet execution: Skip/Limit pagination and count total matches in one command (Requirement 8 & 9)
     pipeline.push({
       $facet: {
         metadata: [{ $count: "total" }],
@@ -139,7 +127,7 @@ export async function GET(request) {
   } catch (err) {
     console.error("GET links aggregate error:", err);
     return NextResponse.json(
-      { success: false, message: err?.message || "Internal Server Error" },
+      { success: false, message: "Internal Server Error" },
       { status: 500 }
     );
   }
@@ -161,14 +149,44 @@ export async function PUT(request) {
     const body = await request.json().catch(() => ({}));
     const { shorturl, url, expiresAt, passwordEnabled, password, tags } = body;
 
-    if (!shorturl) {
+    // 1. Strict Input Type Validation (NoSQL Injection & Input Hardening)
+    if (!shorturl || typeof shorturl !== "string") {
       return NextResponse.json(
-        { success: false, message: "Short URL alias is required for updates." },
+        { success: false, message: "Short URL alias is required and must be a string." },
+        { status: 400 }
+      );
+    }
+    if (url !== undefined && typeof url !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid destination URL format." },
+        { status: 400 }
+      );
+    }
+    if (expiresAt !== undefined && expiresAt !== null && typeof expiresAt !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid expiration format." },
+        { status: 400 }
+      );
+    }
+    if (passwordEnabled !== undefined && typeof passwordEnabled !== "boolean") {
+      return NextResponse.json(
+        { success: false, message: "Invalid password toggle format." },
+        { status: 400 }
+      );
+    }
+    if (password !== undefined && typeof password !== "string") {
+      return NextResponse.json(
+        { success: false, message: "Invalid password format." },
+        { status: 400 }
+      );
+    }
+    if (tags !== undefined && !Array.isArray(tags)) {
+      return NextResponse.json(
+        { success: false, message: "Tags must be an array of strings." },
         { status: 400 }
       );
     }
 
-    // 1. Locate short URL
     const link = await Link.findOne({ shorturl: shorturl.toLowerCase().trim() });
     if (!link) {
       return NextResponse.json(
@@ -185,9 +203,16 @@ export async function PUT(request) {
       );
     }
 
-    // 3. Update Target Destination URL
-    if (url && typeof url === "string" && url.trim() !== "") {
+    // 3. Update Target Destination URL (block scripts javascript: etc.)
+    if (url && url.trim() !== "") {
       let destinationUrl = url.trim();
+      if (/^(javascript|data|vbscript|file):/i.test(destinationUrl)) {
+        return NextResponse.json(
+          { success: false, message: "Malicious target URL protocol is blocked." },
+          { status: 400 }
+        );
+      }
+
       try {
         let testUrl = destinationUrl;
         if (!/^https?:\/\//i.test(testUrl)) {
@@ -244,17 +269,9 @@ export async function PUT(request) {
 
     // 6. Update Tags list
     if (tags !== undefined) {
-      if (Array.isArray(tags)) {
-        // Sanitize tags
-        link.tags = tags
-          .filter(t => typeof t === "string" && t.trim() !== "")
-          .map(t => t.trim());
-      } else {
-        return NextResponse.json(
-          { success: false, message: "Tags must be an array of strings." },
-          { status: 400 }
-        );
-      }
+      link.tags = tags
+        .filter(t => typeof t === "string" && t.trim() !== "")
+        .map(t => t.trim());
     }
 
     await link.save();
@@ -267,8 +284,8 @@ export async function PUT(request) {
   } catch (err) {
     console.error("PUT links API error:", err);
     return NextResponse.json(
-      { success: false, message: err?.message || "Internal Server Error" },
-      { status: 550 }
+      { success: false, message: "Internal Server Error" },
+      { status: 500 }
     );
   }
 }
@@ -296,7 +313,6 @@ export async function DELETE(request) {
       );
     }
 
-    // 1. Find the link mapping
     const link = await Link.findOne({ shorturl });
     if (!link) {
       return NextResponse.json(
@@ -305,7 +321,7 @@ export async function DELETE(request) {
       );
     }
 
-    // 2. Validate Ownership
+    // Validate Ownership
     if (!link.userId || link.userId.toString() !== user._id.toString()) {
       return NextResponse.json(
         { success: false, message: "Forbidden: You do not own this link." },
@@ -313,7 +329,6 @@ export async function DELETE(request) {
       );
     }
 
-    // 3. Delete link and clean up click analytics
     await Link.deleteOne({ _id: link._id });
     await Click.deleteMany({ linkId: link._id });
 
@@ -325,8 +340,8 @@ export async function DELETE(request) {
   } catch (err) {
     console.error("DELETE link API error:", err);
     return NextResponse.json(
-      { success: false, message: err?.message || "Internal Server Error" },
-      { status: 500 }
+      { success: false, message: "Internal Server Error" },
+      { status: 550 }
     );
   }
 }
