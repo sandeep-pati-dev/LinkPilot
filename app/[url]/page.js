@@ -1,7 +1,9 @@
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
+import { headers } from "next/headers";
 import connectionToDatabase from "@/lib/mongodb";
 import LinkModel from "@/models/Link";
+import { parseUserAgent } from "@/lib/uaParser";
 
 const reservedKeywords = new Set([
   "login",
@@ -16,6 +18,31 @@ const reservedKeywords = new Set([
   "robots.txt",
   "sitemap.xml"
 ]);
+
+// Background helper to record click events asynchronously
+async function recordClick(linkId, userAgent, referrer, country) {
+  try {
+    // Dynamic import to keep static guard paths lightweight
+    const Click = (await import("@/models/Click")).default;
+    const { device, browser, os, isBot } = parseUserAgent(userAgent);
+
+    const clickEvent = new Click({
+      linkId,
+      userAgent,
+      deviceType: device,
+      browser,
+      os,
+      referrer: referrer || "",
+      country: country || "Unknown",
+      isBot
+    });
+
+    await clickEvent.save();
+    console.log(`📊 Click event recorded for link ${linkId} (${device}/${browser})`);
+  } catch (err) {
+    console.error("❌ Failed to save click event:", err);
+  }
+}
 
 // This is a dynamic route handler for short URLs and custom aliases
 export default async function Page({ params }) {
@@ -58,6 +85,17 @@ export default async function Page({ params }) {
         </div>
       );
     }
+
+    // 4. Capture Client Metadata
+    const headersList = await headers();
+    const userAgentStr = headersList.get("user-agent") || "";
+    const referrerStr = headersList.get("referer") || ""; // Note spelling: referer
+    const countryStr = headersList.get("x-vercel-ip-country") || headersList.get("cf-ipcountry") || "Localhost";
+
+    // 5. Fire and Forget Click Tracker: do not 'await' this write to keep redirects instant
+    recordClick(link._id, userAgentStr, referrerStr, countryStr).catch((err) => {
+      console.error("Background click log failed:", err);
+    });
 
     let targetUrl = link.url.trim();
     // Enforce protocol prefix to prevent relative redirect issues (e.g. redirecting to /google.com)
