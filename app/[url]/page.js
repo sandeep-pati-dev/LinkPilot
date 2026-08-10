@@ -3,7 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import connectionToDatabase from "@/lib/mongodb";
 import LinkModel from "@/models/Link";
-import { parseUserAgent } from "@/lib/uaParser";
+import { recordClick } from "@/lib/clickLogger";
 
 const reservedKeywords = new Set([
   "login",
@@ -18,31 +18,6 @@ const reservedKeywords = new Set([
   "robots.txt",
   "sitemap.xml"
 ]);
-
-// Background helper to record click events asynchronously
-async function recordClick(linkId, userAgent, referrer, country) {
-  try {
-    // Dynamic import to keep static guard paths lightweight
-    const Click = (await import("@/models/Click")).default;
-    const { device, browser, os, isBot } = parseUserAgent(userAgent);
-
-    const clickEvent = new Click({
-      linkId,
-      userAgent,
-      deviceType: device,
-      browser,
-      os,
-      referrer: referrer || "",
-      country: country || "Unknown",
-      isBot
-    });
-
-    await clickEvent.save();
-    console.log(`📊 Click event recorded for link ${linkId} (${device}/${browser})`);
-  } catch (err) {
-    console.error("❌ Failed to save click event:", err);
-  }
-}
 
 // This is a dynamic route handler for short URLs and custom aliases
 export default async function Page({ params }) {
@@ -59,7 +34,7 @@ export default async function Page({ params }) {
     return notFound();
   }
 
-  // 2. Guard: Fast-404 for missing static asset requests (e.g., logo.png)
+  // 2. Guard: Fast-404 for missing static asset requests
   const fileExtensionRegex = /\.(png|jpe?g|gif|svg|ico|webp|avif|json|css|js|map|txt|xml)$/i;
   if (fileExtensionRegex.test(lowerUrl)) {
     return notFound();
@@ -71,7 +46,7 @@ export default async function Page({ params }) {
   const link = await LinkModel.findOne({ shorturl: lowerUrl });
 
   if (link) {
-    // 3. Expiration Check: Return a clean error page if the link has expired
+    // 3. Expiration Check: Checked BEFORE password access (Requirement 10)
     if (link.expiresAt && new Date(link.expiresAt) < new Date()) {
       return (
         <div className="min-h-screen bg-purple-200 flex flex-col justify-center items-center p-5">
@@ -86,19 +61,25 @@ export default async function Page({ params }) {
       );
     }
 
-    // 4. Capture Client Metadata
+    // 4. Password Protection Check: Render prompt if password is required (Requirement 4)
+    if (link.isProtected) {
+      const PasswordPrompt = (await import("@/components/PasswordPrompt")).default;
+      return <PasswordPrompt alias={link.shorturl} />;
+    }
+
+    // 5. Capture Client Metadata
     const headersList = await headers();
     const userAgentStr = headersList.get("user-agent") || "";
     const referrerStr = headersList.get("referer") || ""; // Note spelling: referer
     const countryStr = headersList.get("x-vercel-ip-country") || headersList.get("cf-ipcountry") || "Localhost";
 
-    // 5. Fire and Forget Click Tracker: do not 'await' this write to keep redirects instant
+    // 6. Fire and Forget Click Tracker: do not 'await' this write to keep redirects instant
     recordClick(link._id, userAgentStr, referrerStr, countryStr).catch((err) => {
       console.error("Background click log failed:", err);
     });
 
     let targetUrl = link.url.trim();
-    // Enforce protocol prefix to prevent relative redirect issues (e.g. redirecting to /google.com)
+    // Enforce protocol prefix to prevent relative redirect issues
     if (!/^https?:\/\//i.test(targetUrl)) {
       targetUrl = `https://${targetUrl}`;
     }

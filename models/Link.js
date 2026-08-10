@@ -32,6 +32,19 @@ const linkSchema = new mongoose.Schema(
       ref: "User",
       default: null,
       index: true
+    },
+    password: {
+      type: String,
+      default: null
+    },
+    isProtected: {
+      type: Boolean,
+      default: false
+    },
+    tags: {
+      type: [String],
+      default: [],
+      index: true
     }
   },
   { 

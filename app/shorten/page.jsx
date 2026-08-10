@@ -12,6 +12,9 @@ const Shorten = () => {
     const [aliasError, setAliasError] = useState("")
     const [expiration, setExpiration] = useState("never")
     const [customExpiresAt, setCustomExpiresAt] = useState("")
+    const [passwordEnabled, setPasswordEnabled] = useState(false)
+    const [linkPassword, setLinkPassword] = useState("")
+    const [selectedTags, setSelectedTags] = useState([])
     const [history, setHistory] = useState([])
     const [activeQrLink, setActiveQrLink] = useState(null)
     const [qrDataUrl, setQrDataUrl] = useState("")
@@ -55,6 +58,14 @@ const Shorten = () => {
       validateAlias(val);
     };
 
+    const handleTagToggle = (tag) => {
+      if (selectedTags.includes(tag)) {
+        setSelectedTags(prev => prev.filter(t => t !== tag));
+      } else {
+        setSelectedTags(prev => [...prev, tag]);
+      }
+    };
+
     const generate = () => {
       if (!url.trim()) {
         alert("Please enter a valid destination URL.");
@@ -70,6 +81,11 @@ const Shorten = () => {
         return;
       }
 
+      if (passwordEnabled && !linkPassword.trim()) {
+        alert("Please enter a password for protection.");
+        return;
+      }
+
       const myHeaders = new Headers();
       myHeaders.append("Content-Type", "application/json");
        
@@ -77,7 +93,10 @@ const Shorten = () => {
         url: url.trim(),
         customAlias: shorturl.trim(),
         expiration: expiration,
-        customExpiresAt: expiration === "custom" ? customExpiresAt : undefined
+        customExpiresAt: expiration === "custom" ? customExpiresAt : undefined,
+        passwordEnabled,
+        password: passwordEnabled ? linkPassword.trim() : undefined,
+        tags: selectedTags
       });
        
       const requestOptions = {
@@ -101,6 +120,8 @@ const Shorten = () => {
                 shorturl: result.shorturl,
                 fullShortUrl: generatedUrl,
                 expiresAt: result.expiresAt,
+                isProtected: passwordEnabled,
+                tags: selectedTags,
                 dateCreated: new Date().toISOString()
               };
               const currentHistory = JSON.parse(localStorage.getItem("linkpulse_history") || "[]");
@@ -113,6 +134,9 @@ const Shorten = () => {
               setAliasError("");
               setExpiration("never");
               setCustomExpiresAt("");
+              setPasswordEnabled(false);
+              setLinkPassword("");
+              setSelectedTags([]);
            } else {
               alert(result.message || "Failed to generate short URL.");
            }
@@ -206,6 +230,52 @@ const Shorten = () => {
                 </div>
               )}
 
+              {/* Tags Selector Options */}
+              <div className="mb-5">
+                <label className="block text-sm font-bold mb-1.5 font-serif text-slate-800">Tags / Categories (optional)</label>
+                <div className="flex flex-wrap gap-2">
+                  {["Work", "Personal", "Marketing", "College", "Projects", "Social"].map(tag => {
+                    const isSelected = selectedTags.includes(tag);
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => handleTagToggle(tag)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold transition duration-200 border cursor-pointer ${isSelected ? "bg-purple-700 text-white border-purple-700 shadow-sm" : "bg-white text-purple-900 border-purple-400 hover:bg-purple-250"}`}
+                      >
+                        {tag}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Password Protection Toggle */}
+              <div className="mb-5">
+                <label className="flex items-center gap-2 font-bold font-serif text-slate-800 hover:cursor-pointer select-none">
+                  <input 
+                    type="checkbox" 
+                    checked={passwordEnabled} 
+                    onChange={e => {
+                      setPasswordEnabled(e.target.checked);
+                      if (!e.target.checked) setLinkPassword(""); // Clear password input if disabled
+                    }}
+                    className="w-4 h-4 rounded text-purple-700 bg-white border border-purple-400 cursor-pointer"
+                  />
+                  Protect this link with a password
+                </label>
+                {passwordEnabled && (
+                  <input
+                    type="password"
+                    placeholder="Enter Access Password"
+                    value={linkPassword}
+                    onChange={e => setLinkPassword(e.target.value)}
+                    className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-2xl font-semibold bg-white text-sm mt-2"
+                    required
+                  />
+                )}
+              </div>
+
               <button onClick={generate} disabled={!!aliasError} className={`bg-purple-700 p-3 rounded-2xl text-white font-bold w-full mt-2 mb-3 ${aliasError ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}>Generate Short URL</button>
             </div>
 
@@ -248,12 +318,24 @@ const Shorten = () => {
                   {history.map((item, index) => {
                     const status = getLinkStatus(item.expiresAt);
                     return (
-                      <tr key={index} className="border-b border-purple-400 hover:bg-purple-250 transition-colors">
+                      <tr key={index} className="border-b border-purple-455 hover:bg-purple-250 transition-colors">
                         <td className="p-3 truncate max-w-[200px] font-medium text-slate-800" title={item.url}>{item.url}</td>
                         <td className="p-3">
-                          <Link target="_blank" href={item.fullShortUrl} className="text-purple-800 font-bold underline break-all">
-                            {item.shorturl}
+                          <Link target="_blank" href={item.fullShortUrl} className="text-purple-800 font-bold underline break-all font-serif">
+                            /{item.shorturl}
                           </Link>
+                          {item.isProtected && <span className="ml-2 text-xs" title="Password Protected">🔒</span>}
+                          
+                          {/* Render tags */}
+                          {item.tags && item.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {item.tags.map(t => (
+                                <span key={t} className="bg-purple-200 text-purple-900 text-[9px] font-bold px-1.5 py-0.5 rounded border border-purple-300">
+                                  {t}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </td>
                         <td className="p-3 text-center">
                           <span className={`px-2.5 py-1 rounded-full text-xs font-black uppercase ${status.style}`}>

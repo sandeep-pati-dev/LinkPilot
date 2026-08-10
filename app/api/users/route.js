@@ -34,7 +34,7 @@ export async function POST(request) {
     const user = await getUserFromSession();
 
     const body = await request.json().catch(() => ({}));
-    const { url, customAlias, shorturl, expiration, customExpiresAt } = body;
+    const { url, customAlias, shorturl, expiration, customExpiresAt, passwordEnabled, password, tags } = body;
     
     // Accept either customAlias or shorturl for backward compatibility
     let aliasInput = customAlias || shorturl;
@@ -159,13 +159,31 @@ export async function POST(request) {
       }
     }
 
+    // 5. Password Hashing (if enabled)
+    let hashedPassword = null;
+    if (passwordEnabled && password) {
+      const bcrypt = (await import("bcryptjs")).default;
+      hashedPassword = await bcrypt.hash(password, 10);
+    }
+
+    // 6. Tags selection mapping
+    let resolvedTags = [];
+    if (tags && Array.isArray(tags)) {
+      resolvedTags = tags
+        .filter(t => typeof t === "string" && t.trim() !== "")
+        .map(t => t.trim());
+    }
+
     // Save Link to DB, setting userId if user is logged in
     const newLink = new Link({
       url: destinationUrl,
       shorturl: resolvedAlias,
       customAlias: (aliasInput && typeof aliasInput === "string" && aliasInput.trim() !== "") ? resolvedAlias : undefined,
       expiresAt: resolvedExpiresAt,
-      userId: user ? user._id : null
+      userId: user ? user._id : null,
+      password: hashedPassword,
+      isProtected: !!hashedPassword,
+      tags: resolvedTags
     });
     
     await newLink.save();
