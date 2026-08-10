@@ -3,6 +3,7 @@ import React from 'react'
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import QRCode from 'qrcode'
 
 const Shorten = () => {
     const [url, seturl] = useState("")
@@ -12,6 +13,8 @@ const Shorten = () => {
     const [expiration, setExpiration] = useState("never")
     const [customExpiresAt, setCustomExpiresAt] = useState("")
     const [history, setHistory] = useState([])
+    const [activeQrLink, setActiveQrLink] = useState(null)
+    const [qrDataUrl, setQrDataUrl] = useState("")
 
     useEffect(() => {
       setHistory(JSON.parse(localStorage.getItem("linkpulse_history") || "[]"));
@@ -141,6 +144,28 @@ const Shorten = () => {
       alert("Copied to clipboard!");
     };
 
+    const openQrModal = (item) => {
+      QRCode.toDataURL(item.fullShortUrl, { width: 300, margin: 2 })
+        .then((url) => {
+          setQrDataUrl(url);
+          setActiveQrLink(item);
+        })
+        .catch((err) => {
+          console.error("Failed to generate QR Code:", err);
+          alert("Could not generate QR Code.");
+        });
+    };
+
+    const downloadQr = () => {
+      if (!qrDataUrl || !activeQrLink) return;
+      const link = document.createElement("a");
+      link.href = qrDataUrl;
+      link.download = `qr-${activeQrLink.shorturl}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    };
+
   return (
     <div className='min-h-[50vh] md:min-h-[120vh] bg-purple-400 p-15 pb-60'>
       <div className='flex justify-center pb-10'><h1 className='text-4xl text-purple-800 font-black text-center'>LinkPulse - Smart links. Powerful insights.</h1></div>
@@ -184,9 +209,22 @@ const Shorten = () => {
               <button onClick={generate} disabled={!!aliasError} className={`bg-purple-700 p-3 rounded-2xl text-white font-bold w-full mt-2 mb-3 ${aliasError ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}>Generate Short URL</button>
             </div>
 
-            {generated && <div className='mb-5'><span className='font-bold text-xl'>Your Link:</span><code> <Link 
-            target="_blank" href={generated}>{generated}</Link>
-            </code></div>}
+            {generated && (
+              <div className='mb-5 flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between bg-purple-250 p-4 rounded-xl border border-purple-400'>
+                <div className="truncate max-w-[280px]">
+                  <span className='font-bold text-lg text-purple-950 block'>Your Link:</span>
+                  <code> 
+                    <Link target="_blank" href={generated} className="text-purple-800 font-bold underline break-all">{generated}</Link>
+                  </code>
+                </div>
+                <button 
+                  onClick={() => openQrModal({ shorturl: generated.split("/").pop(), fullShortUrl: generated })}
+                  className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200 shrink-0"
+                >
+                  📱 QR Code
+                </button>
+              </div>
+            )}
             
             <div className="relative w-full h-65">
               <Image className="mix-blend-darken rounded-2xl" src="/generate.jpg" alt="generate_img" width={500} height={500} />
@@ -222,12 +260,18 @@ const Shorten = () => {
                             {status.label}
                           </span>
                         </td>
-                        <td className="p-3 text-center">
+                        <td className="p-3 text-center flex justify-center gap-2">
                           <button 
                             onClick={() => copyToClipboard(item.fullShortUrl)} 
                             className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200"
                           >
-                            Copy Link
+                            Copy
+                          </button>
+                          <button 
+                            onClick={() => openQrModal(item)} 
+                            className="bg-purple-700 hover:bg-purple-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-200"
+                          >
+                            QR Code
                           </button>
                         </td>
                       </tr>
@@ -235,6 +279,37 @@ const Shorten = () => {
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* QR Code Modal Overlay Dialog */}
+        {activeQrLink && (
+          <div className="fixed inset-0 bg-slate-900/70 flex justify-center items-center z-50 p-4">
+            <div className="bg-purple-300 p-8 rounded-3xl max-w-sm w-full shadow-2xl border border-purple-400 text-center relative">
+              <h3 className="text-2xl font-bold font-serif text-purple-950 mb-1">QR Code</h3>
+              <p className="text-sm font-semibold text-purple-900 mb-5 truncate px-4" title={activeQrLink.fullShortUrl}>
+                /{activeQrLink.shorturl}
+              </p>
+              
+              <div className="bg-white p-3 rounded-2xl inline-block shadow-inner mb-6">
+                <img src={qrDataUrl} alt="QR Code" className="w-52 h-52 mx-auto rounded-lg" />
+              </div>
+              
+              <div className="flex flex-col gap-3">
+                <button 
+                  onClick={downloadQr}
+                  className="bg-purple-700 hover:bg-purple-800 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer"
+                >
+                  📥 Download PNG
+                </button>
+                <button 
+                  onClick={() => { setActiveQrLink(null); setQrDataUrl(""); }}
+                  className="bg-slate-800 hover:bg-slate-950 text-white font-bold py-2.5 rounded-xl text-sm transition duration-200 hover:cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         )}
