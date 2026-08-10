@@ -1,5 +1,6 @@
 import connectionToDatabase from "@/lib/mongodb";
 import Link from "@/models/Link";
+import { getUserFromSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
 const reservedKeywords = new Set([
@@ -29,6 +30,9 @@ export async function POST(request) {
   try {
     await connectionToDatabase();
     
+    // Check if the user is authenticated to claim ownership of the new link
+    const user = await getUserFromSession();
+
     const body = await request.json().catch(() => ({}));
     const { url, customAlias, shorturl, expiration, customExpiresAt } = body;
     
@@ -155,12 +159,13 @@ export async function POST(request) {
       }
     }
 
-    // Save Link to DB
+    // Save Link to DB, setting userId if user is logged in
     const newLink = new Link({
       url: destinationUrl,
       shorturl: resolvedAlias,
       customAlias: (aliasInput && typeof aliasInput === "string" && aliasInput.trim() !== "") ? resolvedAlias : undefined,
-      expiresAt: resolvedExpiresAt
+      expiresAt: resolvedExpiresAt,
+      userId: user ? user._id : null
     });
     
     await newLink.save();

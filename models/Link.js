@@ -26,6 +26,12 @@ const linkSchema = new mongoose.Schema(
       type: Date,
       default: null,
       index: true
+    },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true
     }
   },
   { 

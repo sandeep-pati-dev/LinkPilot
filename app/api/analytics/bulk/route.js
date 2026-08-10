@@ -1,12 +1,22 @@
 import connectionToDatabase from "@/lib/mongodb";
 import Link from "@/models/Link";
 import Click from "@/models/Click";
+import { getUserFromSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
 // POST handler to fetch aggregate click counts for a list of short URLs in bulk
 export async function POST(request) {
   try {
     await connectionToDatabase();
+
+    // 1. Enforce Server-side session verification
+    const user = await getUserFromSession();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, message: "Unauthorized." },
+        { status: 401 }
+      );
+    }
     
     const body = await request.json().catch(() => ({}));
     const { shorturls } = body;
@@ -18,8 +28,11 @@ export async function POST(request) {
     // Convert all requested aliases to lowercase
     const cleanedShorturls = shorturls.map(url => url.toLowerCase().trim());
 
-    // Find links matching the aliases
-    const links = await Link.find({ shorturl: { $in: cleanedShorturls } });
+    // 2. Fetch only links belonging to this authenticated user
+    const links = await Link.find({ 
+      shorturl: { $in: cleanedShorturls },
+      userId: user._id
+    });
     const linkIds = links.map(l => l._id);
 
     // Aggregate click counts (filtering out crawler bots)

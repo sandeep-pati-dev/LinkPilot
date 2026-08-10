@@ -1,6 +1,7 @@
 import connectionToDatabase from "@/lib/mongodb";
 import Link from "@/models/Link";
 import Click from "@/models/Click";
+import { getUserFromSession } from "@/lib/auth";
 import { NextResponse } from "next/server";
 
 // GET handler to fetch detailed analytics for a single short URL alias
@@ -28,7 +29,18 @@ export async function GET(request, { params }) {
       );
     }
 
-    // 2. Parse range filters
+    // 2. Validate Ownership if the link belongs to a registered user
+    if (link.userId) {
+      const user = await getUserFromSession();
+      if (!user || link.userId.toString() !== user._id.toString()) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: You do not have permission to view these analytics." },
+          { status: 403 } // 403 Forbidden
+        );
+      }
+    }
+
+    // 3. Parse range filters
     const { searchParams } = new URL(request.url);
     const range = searchParams.get("range") || "all";
 
@@ -47,7 +59,7 @@ export async function GET(request, { params }) {
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    // 3. Run parallel aggregation pipelines
+    // 4. Run parallel aggregation pipelines
     const [
       totalClicks,
       clicksToday,
