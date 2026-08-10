@@ -63,10 +63,10 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-[85vh] bg-purple-400 flex flex-col justify-center items-center p-6 pb-20">
-      <div className="max-w-md w-full bg-purple-300 p-10 rounded-3xl shadow-xl border border-purple-450">
-        <h1 className="text-3xl font-extrabold text-purple-950 font-serif text-center mb-1">Create Account</h1>
-        <p className="text-purple-900 text-center text-sm font-medium mb-8">Join LinkPulse and track your short URLs</p>
+    <div className="lp-page flex min-h-[85vh] items-center justify-center p-6">
+      <div className="lp-card w-full max-w-md p-8 sm:p-10">
+        <p className="mb-6 text-center text-sm font-semibold tracking-tight">LinkPulse</p><h1 className="mb-2 text-center text-3xl font-semibold tracking-tight">Create account</h1>
+        <p className="mb-8 text-center text-sm text-zinc-500">Join LinkPulse and track your short URLs</p>
 
         {error && (
           <div className="mb-5 p-3.5 bg-red-100 border border-red-400 text-red-700 rounded-xl text-xs font-bold">
@@ -88,7 +88,7 @@ export default function RegisterPage() {
               placeholder="Enter your name"
               value={name}
               onChange={e => setName(e.target.value)}
-              className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-xl font-semibold bg-white text-sm"
+              className="lp-input"
               required
             />
           </div>
@@ -100,7 +100,7 @@ export default function RegisterPage() {
               placeholder="Enter your email"
               value={email}
               onChange={e => setEmail(e.target.value)}
-              className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-xl font-semibold bg-white text-sm"
+              className="lp-input"
               required
             />
           </div>
@@ -112,7 +112,7 @@ export default function RegisterPage() {
               placeholder="Create password"
               value={password}
               onChange={e => setPassword(e.target.value)}
-              className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-xl font-semibold bg-white text-sm"
+              className="lp-input"
               required
             />
           </div>
@@ -124,7 +124,7 @@ export default function RegisterPage() {
               placeholder="Repeat password"
               value={confirmPassword}
               onChange={e => setConfirmPassword(e.target.value)}
-              className="px-3.5 py-2.5 outline-purple-600 w-full border rounded-xl font-semibold bg-white text-sm"
+              className="lp-input"
               required
             />
           </div>
@@ -132,15 +132,15 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className={`bg-purple-700 hover:bg-purple-800 text-white font-bold py-3 rounded-xl w-full text-sm transition duration-200 shadow-md ${loading ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}
+            className={`lp-primary w-full ${loading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
           >
             {loading ? "Registering account..." : "Sign Up"}
           </button>
         </form>
 
-        <p className="text-center text-xs text-purple-950 font-medium mt-6">
+        <p className="mt-6 text-center text-xs text-zinc-600">
           Already have an account?{" "}
-          <Link href="/login" className="underline hover:text-purple-900 font-bold">
+          <Link href="/login" className="font-semibold underline">
             Log in
           </Link>
         </p>

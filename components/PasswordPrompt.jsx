@@ -34,10 +34,10 @@ export default function PasswordPrompt({ alias }) {
   }
 
   return (
-    <div className="min-h-screen bg-purple-200 flex flex-col justify-center items-center p-5">
-      <div className="max-w-md w-full bg-purple-300 p-8 rounded-3xl shadow-xl text-center border border-purple-400">
+    <div className="min-h-screen bg-zinc-50 flex flex-col justify-center items-center p-5">
+      <div className="lp-card max-w-md w-full p-8 text-center">
         <div className="text-5xl mb-4">🔒</div>
-        <h1 className="text-3xl font-extrabold text-purple-950 mb-2 font-serif">Protected Link</h1>
+        <h1 className="text-3xl font-semibold text-zinc-950 mb-2">Protected Link</h1>
         <p className="text-slate-800 text-base font-medium mb-6">This link requires a password to continue.</p>
 
         {error && (
@@ -52,7 +52,7 @@ export default function PasswordPrompt({ alias }) {
             placeholder="Enter Link Password"
             value={password}
             onChange={e => setPassword(e.target.value)}
-            className="px-4 py-3 outline-purple-600 w-full border rounded-xl font-semibold bg-white text-sm text-center"
+            className="lp-input text-center"
             required
             autoFocus
           />
@@ -60,7 +60,7 @@ export default function PasswordPrompt({ alias }) {
           <button
             type="submit"
             disabled={loading}
-            className={`bg-purple-700 hover:bg-purple-800 text-white font-bold py-3 rounded-xl w-full text-sm transition duration-200 shadow-md ${loading ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer"}`}
+            className={`lp-primary w-full ${loading ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
           >
             {loading ? "Unlocking..." : "Unlock & Continue"}
           </button>
