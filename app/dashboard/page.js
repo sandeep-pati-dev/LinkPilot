@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { TableRowSkeleton, CardSkeleton } from '@/components/SkeletonLoader'
+import { getShortUrl } from '@/lib/shortUrl'
 
 export default function Dashboard() {
   const router = useRouter()
@@ -326,8 +327,7 @@ export default function Dashboard() {
                 ) : (
                   history.map((item, index) => {
                     const status = getLinkStatus(item.expiresAt);
-                    const host = typeof window !== 'undefined' ? window.location.origin : '';
-                    const fullShortUrl = `${host}/${item.shorturl}`;
+                    const fullShortUrl = getShortUrl(item.shorturl);
                     const expLabel = item.expiresAt ? new Date(item.expiresAt).toLocaleDateString() : "Never Expires";
 
                     return (

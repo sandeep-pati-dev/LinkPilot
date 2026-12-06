@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import QRCode from 'qrcode'
+import { getShortUrl } from '@/lib/shortUrl'
 
 const Shorten = () => {
     const [url, seturl] = useState("")
@@ -108,8 +109,7 @@ const Shorten = () => {
         .then((response) => response.json())
         .then((result) => {
            if (result.success) {
-              const host = (process.env.NEXT_PUBLIC_HOST || "https://link-pulse-ten.vercel.app").replace(/\/+$/, "");
-              const generatedUrl = `${host}/${result.shorturl}`;
+              const generatedUrl = getShortUrl(result.shorturl);
               setgenerated(generatedUrl);
 
               // Update history
@@ -166,10 +166,11 @@ const Shorten = () => {
     };
 
     const openQrModal = (item) => {
-      QRCode.toDataURL(item.fullShortUrl, { width: 300, margin: 2 })
+      const qrLink = { ...item, fullShortUrl: getShortUrl(item.shorturl) };
+      QRCode.toDataURL(qrLink.fullShortUrl, { width: 300, margin: 2 })
         .then((url) => {
           setQrDataUrl(url);
-          setActiveQrLink(item);
+          setActiveQrLink(qrLink);
         })
         .catch((err) => {
           console.error("Failed to generate QR Code:", err);
@@ -351,7 +352,7 @@ const Shorten = () => {
                       <td className="p-3 pl-0 truncate max-w-[220px] font-medium text-slate-650" title={item.url}>{item.url}</td>
                       <td className="p-3">
                         <div className="flex items-center gap-1.5">
-                          <Link target="_blank" href={item.fullShortUrl} className="text-violet-650 font-bold underline break-all">
+                          <Link target="_blank" href={getShortUrl(item.shorturl)} className="text-violet-650 font-bold underline break-all">
                             /{item.shorturl}
                           </Link>
                           {item.isProtected && <span className="text-xs" title="Password Protected">🔒</span>}
@@ -374,7 +375,7 @@ const Shorten = () => {
                       <td className="p-3 text-center pr-0">
                         <div className="flex justify-center gap-2">
                           <button 
-                            onClick={() => copyToClipboard(item.fullShortUrl)} 
+                            onClick={() => copyToClipboard(getShortUrl(item.shorturl))} 
                             className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs hover:cursor-pointer transition duration-150 shadow-xs focus-ring"
                           >
                             Copy
