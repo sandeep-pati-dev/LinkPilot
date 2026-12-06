@@ -108,7 +108,7 @@ const Shorten = () => {
         .then((response) => response.json())
         .then((result) => {
            if (result.success) {
-              const host = process.env.NEXT_PUBLIC_HOST || window.location.origin;
+              const host = (process.env.NEXT_PUBLIC_HOST || "https://link-pulse-ten.vercel.app").replace(/\/+$/, "");
               const generatedUrl = `${host}/${result.shorturl}`;
               setgenerated(generatedUrl);
 
